@@ -1,0 +1,657 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>YOLO Segmentasyon</title>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;700&family=Syne:wght@400;700;800&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg: #0a0a0f;
+            --surface: #13131a;
+            --border: #1e1e2e;
+            --accent: #00ff88;
+            --accent2: #ff6b35;
+            --text: #e2e2f0;
+            --muted: #6b6b8a;
+            --danger: #ff4444;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            background: var(--bg);
+            color: var(--text);
+            font-family: 'Syne', sans-serif;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background-image:
+                linear-gradient(rgba(0,255,136,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(0,255,136,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        header {
+            position: relative;
+            z-index: 1;
+            padding: 2rem 3rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+        }
+
+        .logo-dot {
+            width: 12px; height: 12px;
+            border-radius: 50%;
+            background: var(--accent);
+            box-shadow: 0 0 20px var(--accent);
+            animation: pulse 2s infinite;
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; transform: scale(1); }
+            50% { opacity: 0.6; transform: scale(0.85); }
+        }
+
+        header h1 {
+            font-size: 1.1rem;
+            font-weight: 700;
+            letter-spacing: 0.15em;
+            text-transform: uppercase;
+            color: var(--accent);
+        }
+
+        header span {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--muted);
+            margin-left: auto;
+        }
+
+        main {
+            position: relative;
+            z-index: 1;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 3rem 2rem;
+        }
+
+        .hero {
+            text-align: center;
+            margin-bottom: 3rem;
+        }
+
+        .hero h2 {
+            font-size: clamp(2rem, 5vw, 3.5rem);
+            font-weight: 800;
+            line-height: 1.1;
+            margin-bottom: 1rem;
+        }
+
+        .hero h2 .highlight {
+            color: var(--accent);
+            text-shadow: 0 0 40px rgba(0,255,136,0.4);
+        }
+
+        .hero p {
+            color: var(--muted);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.85rem;
+            letter-spacing: 0.05em;
+        }
+
+        .upload-zone {
+            border: 2px dashed var(--border);
+            border-radius: 16px;
+            padding: 3rem;
+            text-align: center;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background: var(--surface);
+            position: relative;
+            overflow: hidden;
+            margin-bottom: 2rem;
+        }
+
+        .upload-zone::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at center, rgba(0,255,136,0.05) 0%, transparent 70%);
+            opacity: 0;
+            transition: opacity 0.3s;
+        }
+
+        .upload-zone:hover, .upload-zone.dragover {
+            border-color: var(--accent);
+            box-shadow: 0 0 40px rgba(0,255,136,0.1), inset 0 0 40px rgba(0,255,136,0.03);
+        }
+
+        .upload-zone:hover::before, .upload-zone.dragover::before { opacity: 1; }
+
+        .upload-icon {
+            font-size: 3rem;
+            margin-bottom: 1rem;
+            display: block;
+            filter: grayscale(1);
+            transition: filter 0.3s;
+        }
+
+        .upload-zone:hover .upload-icon { filter: none; }
+        .upload-zone h3 { font-size: 1.1rem; font-weight: 700; margin-bottom: 0.5rem; }
+        .upload-zone p { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.75rem; }
+
+        #fileInput { display: none; }
+
+        .btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 0.5rem;
+            padding: 0.8rem 2rem;
+            border-radius: 8px;
+            font-family: 'Syne', sans-serif;
+            font-weight: 700;
+            font-size: 0.9rem;
+            letter-spacing: 0.05em;
+            cursor: pointer;
+            border: none;
+            transition: all 0.2s ease;
+            text-transform: uppercase;
+        }
+
+        .btn-primary { background: var(--accent); color: #000; }
+        .btn-primary:hover {
+            background: #00ffaa;
+            box-shadow: 0 0 30px rgba(0,255,136,0.4);
+            transform: translateY(-1px);
+        }
+        .btn-primary:disabled { opacity: 0.4; cursor: not-allowed; transform: none; box-shadow: none; }
+        .btn-secondary { background: transparent; color: var(--muted); border: 1px solid var(--border); }
+        .btn-secondary:hover { border-color: var(--muted); color: var(--text); }
+
+        .controls { display: flex; gap: 1rem; justify-content: center; margin-bottom: 2rem; }
+
+        #previewSection { display: none; }
+
+        /* Stats */
+        .stats-bar {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+            gap: 1rem;
+            margin-bottom: 2rem;
+        }
+
+        .stat-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.2rem 1.5rem;
+            display: flex;
+            flex-direction: column;
+            gap: 0.3rem;
+            transition: border-color 0.2s;
+        }
+
+        .stat-card:hover { border-color: var(--accent); }
+
+        .stat-label {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.65rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .stat-value {
+            font-size: 2rem;
+            font-weight: 800;
+            color: var(--accent);
+            line-height: 1;
+        }
+
+        .stat-sub {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            color: var(--muted);
+        }
+
+        /* Images */
+        .preview-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+
+        @media (max-width: 768px) { .preview-grid { grid-template-columns: 1fr; } }
+
+        .img-card {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            overflow: hidden;
+        }
+
+        .img-card-header {
+            padding: 0.75rem 1rem;
+            border-bottom: 1px solid var(--border);
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+        }
+
+        .tag {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.7rem;
+            padding: 0.2rem 0.6rem;
+            border-radius: 4px;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .tag-original  { background: rgba(107,107,138,0.2); color: var(--muted); }
+        .tag-processed { background: rgba(0,255,136,0.15);  color: var(--accent); }
+
+        .img-card img {
+            width: 100%;
+            display: block;
+            max-height: 400px;
+            object-fit: contain;
+            background: #080810;
+        }
+
+        /* Class table */
+        .results-panel {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 1.5rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .results-header {
+            display: flex;
+            align-items: center;
+            gap: 1rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .results-header h3 {
+            font-size: 1rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+        }
+
+        .count-badge {
+            background: rgba(0,255,136,0.15);
+            color: var(--accent);
+            border: 1px solid rgba(0,255,136,0.3);
+            padding: 0.2rem 0.7rem;
+            border-radius: 20px;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            font-weight: 700;
+        }
+
+        .class-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.78rem;
+        }
+
+        .class-table th {
+            text-align: left;
+            padding: 0.5rem 0.75rem;
+            color: var(--muted);
+            font-size: 0.65rem;
+            text-transform: uppercase;
+            letter-spacing: 0.1em;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .class-table td {
+            padding: 0.6rem 0.75rem;
+            border-bottom: 1px solid rgba(30,30,46,0.6);
+            vertical-align: middle;
+        }
+
+        .class-table tr:last-child td { border-bottom: none; }
+        .class-table tr:hover td { background: rgba(0,255,136,0.03); }
+
+        .class-name-cell { font-weight: 700; color: var(--text); }
+
+        .conf-bar-wrap { display: flex; align-items: center; gap: 0.6rem; }
+
+        .conf-bar {
+            flex: 1;
+            height: 4px;
+            background: var(--border);
+            border-radius: 2px;
+            overflow: hidden;
+        }
+
+        .conf-bar-fill {
+            height: 100%;
+            background: var(--accent);
+            border-radius: 2px;
+            transition: width 0.6s ease;
+        }
+
+        .conf-text { color: var(--accent); min-width: 40px; text-align: right; }
+
+        /* All detections */
+        .objects-list { display: flex; flex-wrap: wrap; gap: 0.5rem; }
+
+        .object-chip {
+            background: var(--bg);
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 0.5rem 0.8rem;
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.75rem;
+            display: flex;
+            align-items: center;
+            gap: 0.5rem;
+            transition: border-color 0.2s;
+        }
+
+        .object-chip:hover { border-color: var(--accent); }
+        .class-name-chip { color: var(--text); font-weight: 700; }
+        .conf { color: var(--accent); font-size: 0.7rem; }
+
+        /* Loading */
+        #loadingState { display: none; text-align: center; padding: 3rem; }
+
+        .spinner {
+            width: 48px; height: 48px;
+            border: 2px solid var(--border);
+            border-top-color: var(--accent);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+            margin: 0 auto 1rem;
+        }
+
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        #loadingState p {
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            color: var(--muted);
+            animation: blink 1.5s ease-in-out infinite;
+        }
+
+        @keyframes blink { 0%,100%{opacity:1} 50%{opacity:0.4} }
+
+        .error-msg {
+            display: none;
+            background: rgba(255,68,68,0.1);
+            border: 1px solid rgba(255,68,68,0.3);
+            border-radius: 8px;
+            padding: 1rem 1.5rem;
+            color: var(--danger);
+            font-family: 'JetBrains Mono', monospace;
+            font-size: 0.8rem;
+            margin-bottom: 1.5rem;
+        }
+
+        .no-detect { color: var(--muted); font-family: 'JetBrains Mono', monospace; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+
+<header>
+    <div class="logo-dot"></div>
+    <h1>VisualSeg</h1>
+    <span>YOLO11 · Instance Segmentation</span>
+</header>
+
+<main>
+    <div class="hero">
+        <h2>Nesne <span class="highlight">Segmentasyon</span><br>Sistemi</h2>
+        <p>// yolo11m-seg modeli ile gerçek zamanlı görüntü analizi</p>
+    </div>
+
+    <div class="upload-zone" id="uploadZone">
+        <span class="upload-icon">🖼️</span>
+        <h3>Görüntü Yükle</h3>
+        <p>Sürükle & bırak veya tıkla — PNG, JPG, BMP, GIF (max 10MB)</p>
+        <input type="file" id="fileInput" accept=".png,.jpg,.jpeg,.gif,.bmp">
+    </div>
+
+    <div class="error-msg" id="errorMsg"></div>
+
+    <div class="controls">
+        <button class="btn btn-primary" id="analyzeBtn" disabled onclick="analyzeImage()">▶ Analiz Et</button>
+        <button class="btn btn-secondary" onclick="resetAll()">↺ Sıfırla</button>
+    </div>
+
+    <div id="loadingState">
+        <div class="spinner"></div>
+        <p>Model çalışıyor, lütfen bekleyin...</p>
+    </div>
+
+    <div id="previewSection">
+
+        <!-- İstatistik Kartları -->
+        <div class="stats-bar" id="statsBar"></div>
+
+        <!-- Görüntüler -->
+        <div class="preview-grid">
+            <div class="img-card">
+                <div class="img-card-header"><span class="tag tag-original">Orijinal</span></div>
+                <img id="originalImg" src="" alt="Orijinal">
+            </div>
+            <div class="img-card">
+                <div class="img-card-header"><span class="tag tag-processed">Segmentasyon</span></div>
+                <img id="processedImg" src="" alt="İşlenmiş">
+            </div>
+        </div>
+
+        <!-- Sınıf Dağılım Tablosu -->
+        <div class="results-panel">
+            <div class="results-header">
+                <h3>Sınıf Dağılımı</h3>
+                <span class="count-badge" id="uniqueBadge">0 sınıf</span>
+            </div>
+            <table class="class-table">
+                <thead>
+                    <tr>
+                        <th>#</th>
+                        <th>Sınıf</th>
+                        <th>Adet</th>
+                        <th>Ort. Güven</th>
+                        <th>Maks. Güven</th>
+                    </tr>
+                </thead>
+                <tbody id="classTableBody"></tbody>
+            </table>
+        </div>
+
+        <!-- Tüm Tespitler -->
+        <div class="results-panel">
+            <div class="results-header">
+                <h3>Tüm Tespitler</h3>
+                <span class="count-badge" id="countBadge">0</span>
+            </div>
+            <div class="objects-list" id="objectsList"></div>
+        </div>
+
+    </div>
+</main>
+
+<script>
+    const uploadZone = document.getElementById('uploadZone');
+    const fileInput  = document.getElementById('fileInput');
+    const analyzeBtn = document.getElementById('analyzeBtn');
+    let selectedFile = null;
+
+    uploadZone.addEventListener('click', () => fileInput.click());
+    uploadZone.addEventListener('dragover', e => { e.preventDefault(); uploadZone.classList.add('dragover'); });
+    uploadZone.addEventListener('dragleave', () => uploadZone.classList.remove('dragover'));
+    uploadZone.addEventListener('drop', e => {
+        e.preventDefault(); uploadZone.classList.remove('dragover');
+        const file = e.dataTransfer.files[0];
+        if (file) handleFile(file);
+    });
+    fileInput.addEventListener('change', () => { if (fileInput.files[0]) handleFile(fileInput.files[0]); });
+
+    function handleFile(file) {
+        selectedFile = file;
+        uploadZone.querySelector('h3').textContent = file.name;
+        uploadZone.querySelector('p').textContent = `${(file.size/1024/1024).toFixed(2)} MB`;
+        analyzeBtn.disabled = false;
+        hideError();
+    }
+
+    function showError(msg) {
+        const el = document.getElementById('errorMsg');
+        el.textContent = '⚠ ' + msg;
+        el.style.display = 'block';
+    }
+
+    function hideError() { document.getElementById('errorMsg').style.display = 'none'; }
+
+    async function analyzeImage() {
+        if (!selectedFile) return;
+        hideError();
+        document.getElementById('previewSection').style.display = 'none';
+        document.getElementById('loadingState').style.display = 'block';
+        analyzeBtn.disabled = true;
+
+        const formData = new FormData();
+        formData.append('file', selectedFile);
+
+        try {
+            const res  = await fetch('/upload', { method: 'POST', body: formData });
+            const data = await res.json();
+            document.getElementById('loadingState').style.display = 'none';
+
+            if (data.error) { showError(data.error); analyzeBtn.disabled = false; return; }
+
+            document.getElementById('originalImg').src  = data.original_image;
+            document.getElementById('processedImg').src = data.processed_image;
+
+            const objects = data.detected_objects;
+
+            // Sınıf grupla
+            const classMap = {};
+            objects.forEach(obj => {
+                if (!classMap[obj.class]) classMap[obj.class] = [];
+                classMap[obj.class].push(obj.confidence);
+            });
+
+            const uniqueClasses = Object.keys(classMap);
+            const avgConf = objects.length
+                ? (objects.reduce((s,o) => s + o.confidence, 0) / objects.length * 100).toFixed(1)
+                : 0;
+            const maxConf = objects.length
+                ? (Math.max(...objects.map(o => o.confidence)) * 100).toFixed(1)
+                : 0;
+
+            // İstatistik kartları
+            document.getElementById('statsBar').innerHTML = `
+                <div class="stat-card">
+                    <span class="stat-label">Toplam Nesne</span>
+                    <span class="stat-value">${objects.length}</span>
+                    <span class="stat-sub">tespit edildi</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Benzersiz Sınıf</span>
+                    <span class="stat-value">${uniqueClasses.length}</span>
+                    <span class="stat-sub">farklı kategori</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Ort. Güven</span>
+                    <span class="stat-value">${avgConf}<small style="font-size:1rem">%</small></span>
+                    <span class="stat-sub">tüm tespitler</span>
+                </div>
+                <div class="stat-card">
+                    <span class="stat-label">Maks. Güven</span>
+                    <span class="stat-value">${maxConf}<small style="font-size:1rem">%</small></span>
+                    <span class="stat-sub">en yüksek skor</span>
+                </div>
+            `;
+
+            // Sınıf tablosu
+            document.getElementById('uniqueBadge').textContent = uniqueClasses.length + ' sınıf';
+            const tbody = document.getElementById('classTableBody');
+            tbody.innerHTML = '';
+
+            uniqueClasses
+                .sort((a,b) => classMap[b].length - classMap[a].length)
+                .forEach((cls, i) => {
+                    const confs = classMap[cls];
+                    const avg   = (confs.reduce((s,c) => s+c, 0) / confs.length * 100).toFixed(1);
+                    const max   = (Math.max(...confs) * 100).toFixed(1);
+                    const tr    = document.createElement('tr');
+                    tr.innerHTML = `
+                        <td style="color:var(--muted)">${i+1}</td>
+                        <td class="class-name-cell">${cls}</td>
+                        <td><span class="count-badge">${confs.length}</span></td>
+                        <td>
+                            <div class="conf-bar-wrap">
+                                <div class="conf-bar">
+                                    <div class="conf-bar-fill" style="width:${avg}%"></div>
+                                </div>
+                                <span class="conf-text">${avg}%</span>
+                            </div>
+                        </td>
+                        <td><span class="conf-text">${max}%</span></td>
+                    `;
+                    tbody.appendChild(tr);
+                });
+
+            // Tüm tespitler
+            document.getElementById('countBadge').textContent = objects.length;
+            const list = document.getElementById('objectsList');
+            list.innerHTML = '';
+
+            if (objects.length === 0) {
+                list.innerHTML = '<span class="no-detect">Nesne tespit edilemedi.</span>';
+            } else {
+                objects.forEach((obj, i) => {
+                    const chip = document.createElement('div');
+                    chip.className = 'object-chip';
+                    chip.innerHTML = `
+                        <span style="color:var(--muted);font-size:0.65rem">#${i+1}</span>
+                        <span class="class-name-chip">${obj.class}</span>
+                        <span class="conf">${(obj.confidence*100).toFixed(1)}%</span>
+                    `;
+                    list.appendChild(chip);
+                });
+            }
+
+            document.getElementById('previewSection').style.display = 'block';
+            analyzeBtn.disabled = false;
+
+        } catch (err) {
+            document.getElementById('loadingState').style.display = 'none';
+            showError('Sunucu hatası: ' + err.message);
+            analyzeBtn.disabled = false;
+        }
+    }
+
+    function resetAll() {
+        selectedFile = null;
+        fileInput.value = '';
+        analyzeBtn.disabled = true;
+        uploadZone.querySelector('h3').textContent = 'Görüntü Yükle';
+        uploadZone.querySelector('p').textContent = 'Sürükle & bırak veya tıkla — PNG, JPG, BMP, GIF (max 10MB)';
+        document.getElementById('previewSection').style.display = 'none';
+        document.getElementById('loadingState').style.display = 'none';
+        hideError();
+    }
+</script>
+</body>
+</html>

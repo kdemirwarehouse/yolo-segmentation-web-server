@@ -1,0 +1,7 @@
+# Model ağırlık dosyaları (.pt) boyutları nedeniyle Git'e dahil edilmez.
+# Aşağıdaki komutla indirin:
+#
+#   python -c "from ultralytics import YOLO; YOLO('yolo11m-seg.pt')"
+#
+# veya doğrudan:
+#   https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo11m-seg.pt
