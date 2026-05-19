@@ -1,0 +1,70 @@
+# ── Python ───────────────────────────────────────────────
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyo
+*.pyd
+.Python
+
+# ── Virtual environments ──────────────────────────────────
+venv/
+env/
+.venv/
+.env/
+ENV/
+
+# ── Environment variables ─────────────────────────────────
+.env
+.env.local
+.env.*.local
+
+# ── Model weights (büyük dosyalar) ────────────────────────
+weights/*.pt
+weights/*.pth
+weights/*.onnx
+*.pt
+*.pth
+*.onnx
+
+# ── Uploaded / processed images ──────────────────────────
+uploads/*
+!uploads/.gitkeep
+
+# ── YOLO run outputs ──────────────────────────────────────
+runs/
+
+# ── OS files ─────────────────────────────────────────────
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ── IDE / editor ─────────────────────────────────────────
+.vscode/
+.idea/
+*.spyproject
+*.spyderproject
+.spyder-py3/
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# ── Jupyter ──────────────────────────────────────────────
+.ipynb_checkpoints/
+*.ipynb
+
+# ── Build / dist ─────────────────────────────────────────
+dist/
+build/
+*.egg-info/
+.eggs/
+
+# ── Logs ─────────────────────────────────────────────────
+*.log
+logs/
+
+# ── pytest / coverage ────────────────────────────────────
+.pytest_cache/
+.coverage
+htmlcov/
